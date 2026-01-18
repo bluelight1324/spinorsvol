@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python -m tests.test_comprehensive:*)",
+      "Bash(python -m tests.test_eodhd_connection:*)",
+      "Bash(python:*)"
+    ]
+  }
+}

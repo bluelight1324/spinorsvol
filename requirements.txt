@@ -1,0 +1,20 @@
+# Spinor Volatility Trading Application Requirements
+
+# Core
+numpy>=1.20.0
+pandas>=1.3.0
+
+# Web server
+aiohttp>=3.8.0
+
+# WebSocket client (for EODHD)
+websockets>=10.0
+
+# Optional: for scipy.stats in iron condor calculations
+scipy>=1.7.0
+
+# Optional: for GARCH models (from itoWentzell project)
+arch>=5.0.0
+
+# Optional: for TensorFlow-based LSTM-GARCH
+# tensorflow>=2.8.0

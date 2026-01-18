@@ -1,0 +1,15 @@
+1. using spinors,ito calculus and wentzell create a doc to show how a volatility trading app can be built.
+use code from  the itoWentzell project if necessary
+2. using eodhd websocket api  implement the docs/spinor_volatility_trading_app.md
+as a trading app. use web contols as the ui.
+3. do a comp real world test and doc
+4. use historical data to model volatility in the app, if the market is closed. historical data is available to end of last day in eodhd
+5. do a comp real world testfor historical data  and doc
+6. doc it. create Stock Market Causal Inference strategy using  eodhd for 
+a. Earnings Announcements Impact
+b.Fed Rate Decisions
+c. Analyst Upgrades
+7. create a comprehensive trading app using the above.
+Dont use demo data.dont use hacks for modelling.dont use any available demo.
+8.do a comp real world test and doc iy
+

@@ -1,0 +1,1006 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Spinor Volatility Trading App</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @keyframes pulse-glow {
+            0%, 100% { box-shadow: 0 0 5px currentColor; }
+            50% { box-shadow: 0 0 20px currentColor; }
+        }
+        .pulse-glow { animation: pulse-glow 2s ease-in-out infinite; }
+
+        @keyframes spin-slow {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        .spin-slow { animation: spin-slow 8s linear infinite; }
+
+        .gradient-text {
+            background: linear-gradient(135deg, #38bdf8, #a855f7);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .glass {
+            background: rgba(30, 41, 59, 0.8);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(148, 163, 184, 0.1);
+        }
+
+        .spinor-visual {
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            background: conic-gradient(from 0deg, #22c55e var(--bullish-pct), #ef4444 var(--bullish-pct));
+            position: relative;
+        }
+
+        .spinor-visual::after {
+            content: '';
+            position: absolute;
+            inset: 10px;
+            border-radius: 50%;
+            background: #1e293b;
+        }
+    </style>
+</head>
+<body class="bg-slate-900 text-slate-200 min-h-screen">
+    <!-- Header -->
+    <header class="glass sticky top-0 z-50 border-b border-slate-700">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-full bg-gradient-to-br from-cyan-400 to-purple-500 flex items-center justify-center spin-slow">
+                    <span class="text-xl font-bold text-white">S</span>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold gradient-text">Spinor Volatility Trading</h1>
+                    <p class="text-xs text-slate-400">Ito-Wentzell Framework</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-4">
+                <!-- Symbol Input -->
+                <div class="flex items-center gap-2">
+                    <input type="text" id="symbolInput" value="SPY"
+                           class="w-24 px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-sm uppercase focus:border-cyan-500 focus:outline-none">
+                    <button onclick="changeSymbol()"
+                            class="px-4 py-2 bg-cyan-600 hover:bg-cyan-500 rounded-lg text-sm font-medium transition">
+                        Subscribe
+                    </button>
+                </div>
+
+                <!-- Data Mode Status -->
+                <div id="dataModeStatus" class="flex items-center gap-2 px-3 py-1 rounded-lg bg-slate-800">
+                    <div id="dataModeDot" class="w-2 h-2 rounded-full bg-yellow-500"></div>
+                    <span id="dataModeText" class="text-sm text-slate-400">Initializing...</span>
+                </div>
+
+                <!-- Connection Status -->
+                <div id="connectionStatus" class="flex items-center gap-2">
+                    <div class="w-2 h-2 rounded-full bg-yellow-500"></div>
+                    <span class="text-sm text-slate-400">Connecting...</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="max-w-7xl mx-auto px-4 py-6">
+        <!-- Top Row: Price & Regime -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+            <!-- Current Price Card -->
+            <div class="glass rounded-xl p-6">
+                <div class="flex items-center justify-between mb-4">
+                    <h2 class="text-sm font-medium text-slate-400">Current Price</h2>
+                    <span id="currentSymbol" class="px-2 py-1 bg-slate-700 rounded text-xs font-mono">SPY</span>
+                </div>
+                <div class="flex items-baseline gap-2">
+                    <span id="currentPrice" class="text-4xl font-bold text-white">--</span>
+                    <span id="priceChange" class="text-lg text-slate-400">--</span>
+                </div>
+                <div class="mt-4 flex items-center gap-4 text-sm">
+                    <div>
+                        <span class="text-slate-400">Vol:</span>
+                        <span id="currentVol" class="text-cyan-400 font-mono ml-1">--</span>
+                    </div>
+                    <div>
+                        <span class="text-slate-400">LR Vol:</span>
+                        <span id="longRunVol" class="text-slate-300 font-mono ml-1">--</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Spinor State Card -->
+            <div class="glass rounded-xl p-6">
+                <h2 class="text-sm font-medium text-slate-400 mb-4">Spinor State</h2>
+                <div class="flex items-center gap-6">
+                    <!-- Spinor Visual -->
+                    <div id="spinorVisual" class="spinor-visual" style="--bullish-pct: 50%;">
+                        <div class="absolute inset-0 flex items-center justify-center z-10">
+                            <span id="spinorPhase" class="text-sm font-mono text-slate-300">0.00</span>
+                        </div>
+                    </div>
+
+                    <!-- Probabilities -->
+                    <div class="flex-1 space-y-3">
+                        <div>
+                            <div class="flex justify-between text-sm mb-1">
+                                <span class="text-green-400">Bullish</span>
+                                <span id="bullishProb" class="font-mono">50%</span>
+                            </div>
+                            <div class="h-2 bg-slate-700 rounded-full overflow-hidden">
+                                <div id="bullishBar" class="h-full bg-green-500 transition-all duration-500" style="width: 50%"></div>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-sm mb-1">
+                                <span class="text-red-400">Bearish</span>
+                                <span id="bearishProb" class="font-mono">50%</span>
+                            </div>
+                            <div class="h-2 bg-slate-700 rounded-full overflow-hidden">
+                                <div id="bearishBar" class="h-full bg-red-500 transition-all duration-500" style="width: 50%"></div>
+                            </div>
+                        </div>
+                        <div class="text-sm">
+                            <span class="text-slate-400">Transition Prob:</span>
+                            <span id="transitionProb" class="text-purple-400 font-mono ml-1">--</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Market Regime Card -->
+            <div class="glass rounded-xl p-6">
+                <h2 class="text-sm font-medium text-slate-400 mb-4">Market Regime</h2>
+                <div id="regimeDisplay" class="flex items-center gap-3 mb-4">
+                    <div id="regimeDot" class="w-4 h-4 rounded-full bg-purple-500 pulse-glow"></div>
+                    <span id="regimeName" class="text-2xl font-bold">Transitional</span>
+                </div>
+                <div class="space-y-2 text-sm">
+                    <div class="flex justify-between">
+                        <span class="text-slate-400">Duration:</span>
+                        <span id="regimeDuration" class="font-mono">-- periods</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-slate-400">Vol Zone:</span>
+                        <span id="volZone" class="font-mono">--</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-slate-400">Boundary:</span>
+                        <span id="boundaryStatus" class="font-mono">--</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Price Chart -->
+        <div class="glass rounded-xl p-6 mb-6">
+            <h2 class="text-sm font-medium text-slate-400 mb-4">Price History</h2>
+            <div class="h-64">
+                <canvas id="priceChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Trading Signals Row -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+            <!-- Volatility Signal -->
+            <div class="glass rounded-xl p-6">
+                <h2 class="text-sm font-medium text-slate-400 mb-4">Volatility Signal</h2>
+                <div id="volSignal" class="mb-4">
+                    <div class="flex items-center gap-3 mb-3">
+                        <div id="signalDot" class="w-4 h-4 rounded-full bg-gray-500"></div>
+                        <span id="signalDirection" class="text-xl font-bold">Neutral</span>
+                        <span id="signalConfidence" class="px-2 py-1 bg-slate-700 rounded text-sm">--% confidence</span>
+                    </div>
+                    <div id="signalReasons" class="space-y-1 text-sm text-slate-400">
+                        <!-- Populated by JS -->
+                    </div>
+                </div>
+
+                <!-- Wentzell Boundaries -->
+                <div class="mt-4 pt-4 border-t border-slate-700">
+                    <h3 class="text-xs font-medium text-slate-500 uppercase mb-3">Wentzell Boundaries</h3>
+                    <div class="relative h-6 bg-slate-700 rounded-full overflow-hidden">
+                        <div class="absolute inset-y-0 left-0 bg-red-500/30" style="width: 20%"></div>
+                        <div class="absolute inset-y-0 right-0 bg-red-500/30" style="width: 20%"></div>
+                        <div id="volMarker" class="absolute top-0 h-full w-1 bg-cyan-400 transition-all duration-300" style="left: 50%"></div>
+                    </div>
+                    <div class="flex justify-between text-xs text-slate-500 mt-1">
+                        <span id="volMin">5%</span>
+                        <span>Long-run: <span id="lrVolMarker">20%</span></span>
+                        <span id="volMax">150%</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Iron Condor Recommendation -->
+            <div class="glass rounded-xl p-6">
+                <h2 class="text-sm font-medium text-slate-400 mb-4">Iron Condor Recommendation</h2>
+                <div id="condorCard">
+                    <div id="condorAvailable" class="hidden">
+                        <div class="grid grid-cols-2 gap-4 mb-4">
+                            <div class="text-center p-3 bg-slate-800 rounded-lg">
+                                <div class="text-xs text-slate-400">Short Call</div>
+                                <div id="shortCall" class="text-lg font-bold text-red-400">--</div>
+                            </div>
+                            <div class="text-center p-3 bg-slate-800 rounded-lg">
+                                <div class="text-xs text-slate-400">Long Call</div>
+                                <div id="longCall" class="text-lg font-bold text-red-300">--</div>
+                            </div>
+                            <div class="text-center p-3 bg-slate-800 rounded-lg">
+                                <div class="text-xs text-slate-400">Short Put</div>
+                                <div id="shortPut" class="text-lg font-bold text-green-400">--</div>
+                            </div>
+                            <div class="text-center p-3 bg-slate-800 rounded-lg">
+                                <div class="text-xs text-slate-400">Long Put</div>
+                                <div id="longPut" class="text-lg font-bold text-green-300">--</div>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-3 gap-2 text-sm">
+                            <div class="text-center">
+                                <div class="text-slate-400">Max Profit</div>
+                                <div id="maxProfit" class="font-mono text-green-400">--</div>
+                            </div>
+                            <div class="text-center">
+                                <div class="text-slate-400">Max Loss</div>
+                                <div id="maxLoss" class="font-mono text-red-400">--</div>
+                            </div>
+                            <div class="text-center">
+                                <div class="text-slate-400">Win Prob</div>
+                                <div id="winProb" class="font-mono text-cyan-400">--</div>
+                            </div>
+                        </div>
+                        <div class="mt-3 text-center">
+                            <span class="text-xs text-slate-400">Sharpe Ratio: </span>
+                            <span id="sharpeRatio" class="text-sm font-mono text-purple-400">--</span>
+                        </div>
+                    </div>
+                    <div id="condorUnavailable" class="text-center py-8 text-slate-400">
+                        <svg class="w-12 h-12 mx-auto mb-3 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+                        </svg>
+                        <p>Iron Condor not recommended in current regime</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Causal Events & Signals Section -->
+        <div id="causalSection" class="glass rounded-xl p-6 mb-6">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-sm font-medium text-slate-400">Causal Event Analysis</h2>
+                <div class="flex items-center gap-2">
+                    <span id="causalStatus" class="px-2 py-1 bg-cyan-500/20 text-cyan-400 rounded text-xs">Active</span>
+                    <button onclick="refreshCausal()" class="px-3 py-1 bg-slate-700 hover:bg-slate-600 rounded text-xs transition">
+                        Refresh
+                    </button>
+                </div>
+            </div>
+
+            <!-- Tabs -->
+            <div class="flex gap-2 mb-4 border-b border-slate-700 pb-2">
+                <button onclick="showCausalTab('signals')" id="tabSignals" class="causal-tab px-3 py-1 rounded text-sm bg-cyan-500/20 text-cyan-400">
+                    Signals
+                </button>
+                <button onclick="showCausalTab('events')" id="tabEvents" class="causal-tab px-3 py-1 rounded text-sm text-slate-400 hover:bg-slate-700">
+                    Upcoming Events
+                </button>
+                <button onclick="showCausalTab('alerts')" id="tabAlerts" class="causal-tab px-3 py-1 rounded text-sm text-slate-400 hover:bg-slate-700">
+                    Alerts
+                </button>
+            </div>
+
+            <!-- Signals Tab -->
+            <div id="panelSignals" class="causal-panel">
+                <div id="signalsList" class="space-y-3">
+                    <div class="text-center py-4 text-slate-500">Loading signals...</div>
+                </div>
+            </div>
+
+            <!-- Events Tab -->
+            <div id="panelEvents" class="causal-panel hidden">
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                    <!-- Earnings -->
+                    <div>
+                        <h3 class="text-xs font-medium text-slate-500 uppercase mb-2">Earnings</h3>
+                        <div id="earningsList" class="space-y-2">
+                            <div class="text-sm text-slate-500">No upcoming earnings</div>
+                        </div>
+                    </div>
+                    <!-- Fed Meetings -->
+                    <div>
+                        <h3 class="text-xs font-medium text-slate-500 uppercase mb-2">Fed Meetings</h3>
+                        <div id="fedList" class="space-y-2">
+                            <div class="text-sm text-slate-500">No upcoming meetings</div>
+                        </div>
+                    </div>
+                    <!-- Analyst Ratings -->
+                    <div>
+                        <h3 class="text-xs font-medium text-slate-500 uppercase mb-2">Analyst Ratings</h3>
+                        <div id="ratingsList" class="space-y-2">
+                            <div class="text-sm text-slate-500">No recent changes</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Alerts Tab -->
+            <div id="panelAlerts" class="causal-panel hidden">
+                <div id="alertsList" class="space-y-2 max-h-64 overflow-y-auto">
+                    <div class="text-center py-4 text-slate-500">No alerts</div>
+                </div>
+            </div>
+
+            <!-- Portfolio Summary -->
+            <div class="mt-4 pt-4 border-t border-slate-700">
+                <div class="grid grid-cols-2 lg:grid-cols-5 gap-3 text-center text-sm">
+                    <div>
+                        <div class="text-slate-400">Long Exposure</div>
+                        <div id="longExposure" class="font-mono text-green-400">0%</div>
+                    </div>
+                    <div>
+                        <div class="text-slate-400">Short Exposure</div>
+                        <div id="shortExposure" class="font-mono text-red-400">0%</div>
+                    </div>
+                    <div>
+                        <div class="text-slate-400">Net Exposure</div>
+                        <div id="netExposure" class="font-mono text-cyan-400">0%</div>
+                    </div>
+                    <div>
+                        <div class="text-slate-400">Expected P&L</div>
+                        <div id="expectedPnl" class="font-mono text-purple-400">0%</div>
+                    </div>
+                    <div>
+                        <div class="text-slate-400">Active Signals</div>
+                        <div id="activeSignalCount" class="font-mono text-yellow-400">0</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Historical Volatility Stats (shown when using historical data) -->
+        <div id="volStatsSection" class="glass rounded-xl p-6 mb-6 hidden">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-sm font-medium text-slate-400">Historical Volatility Analysis</h2>
+                <span class="px-2 py-1 bg-amber-500/20 text-amber-400 rounded text-xs">Historical Data</span>
+            </div>
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="text-center p-3 bg-slate-800 rounded-lg">
+                    <div class="text-xs text-slate-400">Current Vol (21d)</div>
+                    <div id="volStats21d" class="text-xl font-bold text-cyan-400">--</div>
+                </div>
+                <div class="text-center p-3 bg-slate-800 rounded-lg">
+                    <div class="text-xs text-slate-400">Vol (63d)</div>
+                    <div id="volStats63d" class="text-xl font-bold text-slate-300">--</div>
+                </div>
+                <div class="text-center p-3 bg-slate-800 rounded-lg">
+                    <div class="text-xs text-slate-400">Vol Percentile</div>
+                    <div id="volPercentile" class="text-xl font-bold text-purple-400">--</div>
+                </div>
+                <div class="text-center p-3 bg-slate-800 rounded-lg">
+                    <div class="text-xs text-slate-400">1Y Range</div>
+                    <div id="vol1yRange" class="text-sm font-bold text-slate-300">--</div>
+                </div>
+            </div>
+            <div class="mt-3 text-center text-xs text-slate-500">
+                Data as of: <span id="volStatsDate">--</span>
+            </div>
+        </div>
+
+        <!-- Bottom Row: Metrics -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="glass rounded-xl p-4 text-center">
+                <div class="text-2xl font-bold text-cyan-400" id="tickCount">0</div>
+                <div class="text-xs text-slate-400">Ticks Received</div>
+            </div>
+            <div class="glass rounded-xl p-4 text-center">
+                <div class="text-2xl font-bold text-purple-400" id="regimeChanges">0</div>
+                <div class="text-xs text-slate-400">Regime Changes</div>
+            </div>
+            <div class="glass rounded-xl p-4 text-center">
+                <div class="text-2xl font-bold text-green-400" id="signalScore">0.00</div>
+                <div class="text-xs text-slate-400">Signal Score</div>
+            </div>
+            <div class="glass rounded-xl p-4 text-center">
+                <div class="text-2xl font-bold text-yellow-400" id="lastUpdate">--:--:--</div>
+                <div class="text-xs text-slate-400">Last Update</div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        // WebSocket connection
+        let ws = null;
+        let tickCount = 0;
+        let regimeChanges = 0;
+        let lastRegime = null;
+        let priceChart = null;
+        let causalData = null;
+
+        // Initialize Chart
+        function initChart() {
+            const ctx = document.getElementById('priceChart').getContext('2d');
+            priceChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'Price',
+                        data: [],
+                        borderColor: '#38bdf8',
+                        backgroundColor: 'rgba(56, 189, 248, 0.1)',
+                        fill: true,
+                        tension: 0.1,
+                        pointRadius: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: {
+                            display: false
+                        },
+                        y: {
+                            grid: { color: 'rgba(148, 163, 184, 0.1)' },
+                            ticks: { color: '#94a3b8' }
+                        }
+                    },
+                    animation: { duration: 0 }
+                }
+            });
+        }
+
+        // Connect to WebSocket
+        function connect() {
+            const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+            const wsUrl = `${protocol}//${window.location.host}/ws`;
+
+            ws = new WebSocket(wsUrl);
+
+            ws.onopen = () => {
+                updateConnectionStatus(true);
+                console.log('Connected to server');
+            };
+
+            ws.onclose = () => {
+                updateConnectionStatus(false);
+                console.log('Disconnected. Reconnecting...');
+                setTimeout(connect, 3000);
+            };
+
+            ws.onerror = (error) => {
+                console.error('WebSocket error:', error);
+            };
+
+            ws.onmessage = (event) => {
+                const msg = JSON.parse(event.data);
+                handleMessage(msg);
+            };
+        }
+
+        // Handle incoming messages
+        function handleMessage(msg) {
+            switch (msg.type) {
+                case 'init':
+                case 'status':
+                    updateUI(msg.data);
+                    break;
+                case 'tick':
+                    tickCount++;
+                    document.getElementById('tickCount').textContent = tickCount;
+                    updateUI(msg.data.status);
+                    break;
+                case 'symbol_change':
+                    document.getElementById('currentSymbol').textContent = msg.symbol;
+                    document.getElementById('symbolInput').value = msg.symbol;
+                    break;
+                case 'reset':
+                    tickCount = 0;
+                    regimeChanges = 0;
+                    lastRegime = null;
+                    document.getElementById('tickCount').textContent = '0';
+                    document.getElementById('regimeChanges').textContent = '0';
+                    if (priceChart) {
+                        priceChart.data.labels = [];
+                        priceChart.data.datasets[0].data = [];
+                        priceChart.update();
+                    }
+                    break;
+                case 'causal_alert':
+                    addCausalAlert(msg.data);
+                    break;
+                case 'causal_signal':
+                    updateCausalSignal(msg.data);
+                    break;
+            }
+        }
+
+        // Update UI with new data
+        function updateUI(data) {
+            if (!data) return;
+
+            // Update timestamp
+            document.getElementById('lastUpdate').textContent =
+                new Date().toLocaleTimeString();
+
+            // Price
+            if (data.price) {
+                document.getElementById('currentPrice').textContent =
+                    '$' + data.price.toFixed(2);
+            }
+
+            // Symbol
+            if (data.symbol) {
+                document.getElementById('currentSymbol').textContent = data.symbol;
+            }
+
+            // Regime
+            if (data.regime) {
+                const r = data.regime;
+
+                // Check for regime change
+                if (lastRegime && lastRegime !== r.regime) {
+                    regimeChanges++;
+                    document.getElementById('regimeChanges').textContent = regimeChanges;
+                }
+                lastRegime = r.regime;
+
+                document.getElementById('regimeName').textContent = r.regime_display || r.regime;
+                document.getElementById('regimeDot').style.backgroundColor = r.regime_color || '#a855f7';
+                document.getElementById('regimeDuration').textContent = r.regime_duration + ' periods';
+
+                // Spinor state
+                const bullPct = r.bullish_probability || 50;
+                const bearPct = r.bearish_probability || 50;
+
+                document.getElementById('bullishProb').textContent = bullPct.toFixed(1) + '%';
+                document.getElementById('bearishProb').textContent = bearPct.toFixed(1) + '%';
+                document.getElementById('bullishBar').style.width = bullPct + '%';
+                document.getElementById('bearishBar').style.width = bearPct + '%';
+                document.getElementById('spinorVisual').style.setProperty('--bullish-pct', bullPct + '%');
+                document.getElementById('spinorPhase').textContent = (r.phase || 0).toFixed(2);
+                document.getElementById('transitionProb').textContent =
+                    (r.transition_probability || 0).toFixed(1) + '%';
+
+                // Volatility
+                document.getElementById('currentVol').textContent =
+                    (r.current_volatility || 0).toFixed(2) + '%';
+                document.getElementById('longRunVol').textContent =
+                    (r.long_run_volatility || 0).toFixed(2) + '%';
+            }
+
+            // Wentzell
+            if (data.wentzell) {
+                const w = data.wentzell;
+                document.getElementById('volZone').textContent = w.zone || '--';
+                document.getElementById('boundaryStatus').textContent =
+                    w.in_boundary_zone ? 'In Boundary' : 'Normal';
+
+                // Update vol marker position
+                if (w.boundary) {
+                    const pct = w.boundary.normalized_vol * 100;
+                    document.getElementById('volMarker').style.left = pct + '%';
+                }
+
+                document.getElementById('volMin').textContent = w.vol_min + '%';
+                document.getElementById('volMax').textContent = w.vol_max + '%';
+                document.getElementById('lrVolMarker').textContent = w.long_run_vol + '%';
+            }
+
+            // Trading signal
+            if (data.trading && data.trading.signal) {
+                const s = data.trading.signal;
+
+                document.getElementById('signalDirection').textContent = s.direction_display;
+                document.getElementById('signalDot').style.backgroundColor = s.direction_color;
+                document.getElementById('signalConfidence').textContent = s.confidence + '% confidence';
+                document.getElementById('signalScore').textContent = s.signal_score.toFixed(2);
+
+                // Reasons
+                const reasonsEl = document.getElementById('signalReasons');
+                reasonsEl.innerHTML = s.reasoning.map(r =>
+                    `<div class="flex items-center gap-2"><span class="w-1 h-1 bg-cyan-500 rounded-full"></span>${r}</div>`
+                ).join('');
+            }
+
+            // Iron Condor
+            if (data.trading) {
+                const condor = data.trading.iron_condor;
+                if (condor) {
+                    document.getElementById('condorAvailable').classList.remove('hidden');
+                    document.getElementById('condorUnavailable').classList.add('hidden');
+
+                    document.getElementById('shortCall').textContent = '$' + condor.short_call_strike;
+                    document.getElementById('longCall').textContent = '$' + condor.long_call_strike;
+                    document.getElementById('shortPut').textContent = '$' + condor.short_put_strike;
+                    document.getElementById('longPut').textContent = '$' + condor.long_put_strike;
+                    document.getElementById('maxProfit').textContent = '$' + condor.max_profit.toFixed(0);
+                    document.getElementById('maxLoss').textContent = '$' + condor.max_loss.toFixed(0);
+                    document.getElementById('winProb').textContent = condor.win_probability + '%';
+                    document.getElementById('sharpeRatio').textContent = condor.sharpe_ratio.toFixed(2);
+                } else {
+                    document.getElementById('condorAvailable').classList.add('hidden');
+                    document.getElementById('condorUnavailable').classList.remove('hidden');
+                }
+            }
+
+            // Price chart
+            if (data.prices_history && priceChart) {
+                const prices = data.prices_history;
+                priceChart.data.labels = prices.map((_, i) => i);
+                priceChart.data.datasets[0].data = prices.map(p => p.price);
+                priceChart.update('none');
+            }
+
+            // Data mode indicator
+            if (data.data_mode) {
+                updateDataModeStatus(data.data_mode, data.last_data_time);
+            }
+
+            // Volatility stats (for historical mode)
+            if (data.volatility_stats) {
+                const vs = data.volatility_stats;
+                document.getElementById('volStatsSection').classList.remove('hidden');
+                document.getElementById('volStats21d').textContent = (vs.vol_21d * 100).toFixed(1) + '%';
+                document.getElementById('volStats63d').textContent = (vs.vol_63d * 100).toFixed(1) + '%';
+                document.getElementById('volPercentile').textContent = vs.vol_percentile.toFixed(0) + '%';
+                document.getElementById('vol1yRange').textContent =
+                    (vs.vol_low_1y * 100).toFixed(0) + '% - ' + (vs.vol_high_1y * 100).toFixed(0) + '%';
+                document.getElementById('volStatsDate').textContent = vs.last_date;
+            } else {
+                document.getElementById('volStatsSection').classList.add('hidden');
+            }
+
+            // Causal data from status
+            if (data.causal) {
+                updateCausalUI({
+                    signals: Object.values(data.causal.active_signals || {}),
+                    events: data.causal.cached_events || {},
+                    alerts: data.causal.recent_alerts || []
+                });
+
+                // Update status indicator
+                document.getElementById('causalStatus').textContent =
+                    data.causal.running ? 'Active' : 'Inactive';
+                document.getElementById('causalStatus').className =
+                    data.causal.running
+                        ? 'px-2 py-1 bg-cyan-500/20 text-cyan-400 rounded text-xs'
+                        : 'px-2 py-1 bg-slate-500/20 text-slate-400 rounded text-xs';
+            }
+        }
+
+        // Update connection status indicator
+        function updateConnectionStatus(connected) {
+            const el = document.getElementById('connectionStatus');
+            if (connected) {
+                el.innerHTML = `
+                    <div class="w-2 h-2 rounded-full bg-green-500"></div>
+                    <span class="text-sm text-green-400">Connected</span>
+                `;
+            } else {
+                el.innerHTML = `
+                    <div class="w-2 h-2 rounded-full bg-yellow-500"></div>
+                    <span class="text-sm text-yellow-400">Reconnecting...</span>
+                `;
+            }
+        }
+
+        // Update data mode status indicator
+        function updateDataModeStatus(mode, lastDataTime) {
+            const dot = document.getElementById('dataModeDot');
+            const text = document.getElementById('dataModeText');
+
+            const modes = {
+                'live': {
+                    color: 'bg-green-500',
+                    text: 'LIVE Data',
+                    textColor: 'text-green-400'
+                },
+                'historical': {
+                    color: 'bg-amber-500',
+                    text: 'Historical Data',
+                    textColor: 'text-amber-400'
+                },
+                'demo': {
+                    color: 'bg-blue-500',
+                    text: 'Demo Mode',
+                    textColor: 'text-blue-400'
+                },
+                'initializing': {
+                    color: 'bg-yellow-500',
+                    text: 'Initializing...',
+                    textColor: 'text-yellow-400'
+                }
+            };
+
+            const config = modes[mode] || modes['initializing'];
+            dot.className = `w-2 h-2 rounded-full ${config.color}`;
+            text.className = `text-sm ${config.textColor}`;
+
+            if (mode === 'historical' && lastDataTime) {
+                text.textContent = `Historical (${lastDataTime.split('T')[0]})`;
+            } else {
+                text.textContent = config.text;
+            }
+        }
+
+        // Change symbol
+        function changeSymbol() {
+            const symbol = document.getElementById('symbolInput').value.toUpperCase();
+            if (symbol && ws && ws.readyState === WebSocket.OPEN) {
+                ws.send(JSON.stringify({
+                    type: 'subscribe',
+                    symbol: symbol
+                }));
+            }
+        }
+
+        // Handle Enter key in symbol input
+        document.getElementById('symbolInput').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                changeSymbol();
+            }
+        });
+
+        // Causal Event Functions
+        function showCausalTab(tab) {
+            // Update tab buttons
+            document.querySelectorAll('.causal-tab').forEach(btn => {
+                btn.classList.remove('bg-cyan-500/20', 'text-cyan-400');
+                btn.classList.add('text-slate-400');
+            });
+            document.getElementById('tab' + tab.charAt(0).toUpperCase() + tab.slice(1))
+                .classList.add('bg-cyan-500/20', 'text-cyan-400');
+
+            // Show/hide panels
+            document.querySelectorAll('.causal-panel').forEach(panel => {
+                panel.classList.add('hidden');
+            });
+            document.getElementById('panel' + tab.charAt(0).toUpperCase() + tab.slice(1))
+                .classList.remove('hidden');
+        }
+
+        async function refreshCausal() {
+            try {
+                const response = await fetch('/api/causal/refresh', { method: 'POST' });
+                const data = await response.json();
+                if (data.result) {
+                    updateCausalUI(data.result);
+                }
+            } catch (e) {
+                console.error('Error refreshing causal data:', e);
+            }
+        }
+
+        async function fetchCausalData() {
+            try {
+                const [signals, events, alerts, portfolio] = await Promise.all([
+                    fetch('/api/causal/signals').then(r => r.json()),
+                    fetch('/api/causal/events').then(r => r.json()),
+                    fetch('/api/causal/alerts').then(r => r.json()),
+                    fetch('/api/causal/portfolio').then(r => r.json())
+                ]);
+
+                updateCausalUI({
+                    signals: signals.signals,
+                    events: events.events,
+                    alerts: alerts.alerts
+                });
+
+                if (portfolio.portfolio) {
+                    updatePortfolioSummary(portfolio.portfolio);
+                }
+            } catch (e) {
+                console.error('Error fetching causal data:', e);
+            }
+        }
+
+        function updateCausalUI(data) {
+            if (!data) return;
+            causalData = data;
+
+            // Update signals
+            if (data.signals) {
+                const signalsList = document.getElementById('signalsList');
+                if (data.signals.length === 0) {
+                    signalsList.innerHTML = '<div class="text-center py-4 text-slate-500">No active signals</div>';
+                } else {
+                    signalsList.innerHTML = data.signals.map(s => `
+                        <div class="p-3 bg-slate-800 rounded-lg">
+                            <div class="flex items-center justify-between mb-2">
+                                <div class="flex items-center gap-2">
+                                    <span class="font-bold ${getDirectionColor(s.direction)}">${s.symbol}</span>
+                                    <span class="px-2 py-0.5 rounded text-xs ${getDirectionBg(s.direction)}">${s.direction}</span>
+                                </div>
+                                <div class="text-right">
+                                    <span class="text-sm font-mono text-cyan-400">${(s.confidence * 100).toFixed(0)}%</span>
+                                    <span class="text-xs text-slate-500 ml-1">confidence</span>
+                                </div>
+                            </div>
+                            <div class="text-xs text-slate-400 mb-1">
+                                ${s.event_type} | Expected: ${(s.expected_return * 100).toFixed(1)}% | Position: ${(s.position_size * 100).toFixed(1)}%
+                            </div>
+                            <div class="text-xs text-slate-500">
+                                ${s.reasoning.slice(0, 2).join(' • ')}
+                            </div>
+                        </div>
+                    `).join('');
+                }
+                document.getElementById('activeSignalCount').textContent = data.signals.length;
+            }
+
+            // Update events
+            if (data.events) {
+                // Earnings
+                const earningsList = document.getElementById('earningsList');
+                const earnings = data.events.earnings || [];
+                if (earnings.length === 0) {
+                    earningsList.innerHTML = '<div class="text-sm text-slate-500">No upcoming earnings</div>';
+                } else {
+                    earningsList.innerHTML = earnings.slice(0, 5).map(e => `
+                        <div class="p-2 bg-slate-800 rounded text-sm">
+                            <div class="font-bold text-yellow-400">${e.symbol}</div>
+                            <div class="text-xs text-slate-400">${e.report_date || 'TBD'}</div>
+                        </div>
+                    `).join('');
+                }
+
+                // Fed meetings
+                const fedList = document.getElementById('fedList');
+                const fed = data.events.fed_meetings || [];
+                if (fed.length === 0) {
+                    fedList.innerHTML = '<div class="text-sm text-slate-500">No upcoming meetings</div>';
+                } else {
+                    fedList.innerHTML = fed.map(f => `
+                        <div class="p-2 bg-slate-800 rounded text-sm">
+                            <div class="font-bold text-purple-400">FOMC</div>
+                            <div class="text-xs text-slate-400">${f.date} (${f.days_until} days)</div>
+                        </div>
+                    `).join('');
+                }
+
+                // Analyst ratings
+                const ratingsList = document.getElementById('ratingsList');
+                const ratings = data.events.analyst_ratings || [];
+                if (ratings.length === 0) {
+                    ratingsList.innerHTML = '<div class="text-sm text-slate-500">No recent changes</div>';
+                } else {
+                    ratingsList.innerHTML = ratings.slice(0, 5).map(r => `
+                        <div class="p-2 bg-slate-800 rounded text-sm">
+                            <div class="flex items-center gap-2">
+                                <span class="font-bold">${r.symbol}</span>
+                                <span class="px-1 py-0.5 rounded text-xs ${r.action === 'upgrade' ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'}">
+                                    ${r.action}
+                                </span>
+                            </div>
+                            <div class="text-xs text-slate-400">${r.firm || 'Analyst'}</div>
+                        </div>
+                    `).join('');
+                }
+            }
+
+            // Update alerts
+            if (data.alerts) {
+                const alertsList = document.getElementById('alertsList');
+                if (data.alerts.length === 0) {
+                    alertsList.innerHTML = '<div class="text-center py-4 text-slate-500">No alerts</div>';
+                } else {
+                    alertsList.innerHTML = data.alerts.slice(0, 10).map(a => `
+                        <div class="p-2 bg-slate-800 rounded text-sm flex items-start gap-2 ${getAlertBorder(a.priority)}">
+                            <div class="w-2 h-2 rounded-full mt-1.5 ${getAlertDot(a.priority)}"></div>
+                            <div class="flex-1">
+                                <div class="font-medium">${a.title}</div>
+                                <div class="text-xs text-slate-400">${a.message}</div>
+                                <div class="text-xs text-slate-500 mt-1">${formatTime(a.timestamp)}</div>
+                            </div>
+                        </div>
+                    `).join('');
+                }
+            }
+        }
+
+        function updatePortfolioSummary(portfolio) {
+            if (!portfolio) return;
+            document.getElementById('longExposure').textContent = (portfolio.long_exposure * 100).toFixed(1) + '%';
+            document.getElementById('shortExposure').textContent = (portfolio.short_exposure * 100).toFixed(1) + '%';
+            document.getElementById('netExposure').textContent = (portfolio.net_exposure * 100).toFixed(1) + '%';
+            document.getElementById('expectedPnl').textContent = (portfolio.expected_pnl * 100).toFixed(2) + '%';
+        }
+
+        function addCausalAlert(alert) {
+            const alertsList = document.getElementById('alertsList');
+            const emptyMsg = alertsList.querySelector('.text-slate-500');
+            if (emptyMsg) emptyMsg.remove();
+
+            const alertHtml = `
+                <div class="p-2 bg-slate-800 rounded text-sm flex items-start gap-2 ${getAlertBorder(alert.priority)} animate-pulse">
+                    <div class="w-2 h-2 rounded-full mt-1.5 ${getAlertDot(alert.priority)}"></div>
+                    <div class="flex-1">
+                        <div class="font-medium">${alert.title}</div>
+                        <div class="text-xs text-slate-400">${alert.message}</div>
+                        <div class="text-xs text-slate-500 mt-1">${formatTime(alert.timestamp)}</div>
+                    </div>
+                </div>
+            `;
+            alertsList.insertAdjacentHTML('afterbegin', alertHtml);
+
+            // Show notification briefly
+            showNotification(alert.title, alert.priority);
+        }
+
+        function updateCausalSignal(signal) {
+            // Refresh signals display
+            fetchCausalData();
+        }
+
+        function showNotification(message, priority) {
+            // Simple notification - could be enhanced
+            console.log(`[${priority}] ${message}`);
+        }
+
+        function getDirectionColor(direction) {
+            const colors = {
+                'long': 'text-green-400',
+                'short': 'text-red-400',
+                'long_volatility': 'text-cyan-400',
+                'short_volatility': 'text-purple-400',
+                'neutral': 'text-slate-400'
+            };
+            return colors[direction] || 'text-slate-400';
+        }
+
+        function getDirectionBg(direction) {
+            const bgs = {
+                'long': 'bg-green-500/20 text-green-400',
+                'short': 'bg-red-500/20 text-red-400',
+                'long_volatility': 'bg-cyan-500/20 text-cyan-400',
+                'short_volatility': 'bg-purple-500/20 text-purple-400',
+                'neutral': 'bg-slate-500/20 text-slate-400'
+            };
+            return bgs[direction] || 'bg-slate-500/20 text-slate-400';
+        }
+
+        function getAlertBorder(priority) {
+            const borders = {
+                'critical': 'border-l-2 border-red-500',
+                'high': 'border-l-2 border-orange-500',
+                'medium': 'border-l-2 border-yellow-500',
+                'low': 'border-l-2 border-slate-600'
+            };
+            return borders[priority] || '';
+        }
+
+        function getAlertDot(priority) {
+            const dots = {
+                'critical': 'bg-red-500',
+                'high': 'bg-orange-500',
+                'medium': 'bg-yellow-500',
+                'low': 'bg-slate-500'
+            };
+            return dots[priority] || 'bg-slate-500';
+        }
+
+        function formatTime(timestamp) {
+            if (!timestamp) return '';
+            const date = new Date(timestamp);
+            return date.toLocaleTimeString();
+        }
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            initChart();
+            connect();
+            // Fetch causal data after a short delay to let server initialize
+            setTimeout(fetchCausalData, 2000);
+            // Refresh causal data periodically
+            setInterval(fetchCausalData, 60000);
+        });
+    </script>
+</body>
+</html>
